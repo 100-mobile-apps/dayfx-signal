@@ -15,7 +15,7 @@ require_once __DIR__ . '/News.php';
  *   RSI / momentum health      10
  *   Volatility (ATR regime)    10
  *   Session timing             10
- * Hard filters (setup rejected outright): outside session, high-impact news within the block window,
+ * Hard filters (setup rejected outright): market closed, high-impact news within the block window,
  * counter-trend pullbacks, no room to 1R, abnormal SL size, existing open trade on the pair.
  */
 final class Engine
@@ -62,8 +62,8 @@ final class Engine
     public function run(): ?array
     {
         if (count($this->m15) < 300 || count($this->h1) < 60) return null;
-        $hour = (int)gmdate('G', $this->now);
-        if ($hour < cfg('session_start_utc') || $hour >= cfg('session_end_utc')) return null;
+        // Publication hours (Mon 00:00 - Fri 21:00 UTC, like FX) are enforced by can_publish() in cron.php.
+        // Session timing still scores: London / New York hours earn more than the Asian session.
 
         $candidates = [];
         foreach (['trendPullback', 'breakRetest', 'londonBreakout', 'newsMomentum'] as $fn) {

@@ -40,16 +40,60 @@ bool marketOpen(DateTime utc) {
   return true;
 }
 
-/// Signals are only generated 07:00–19:00 UTC on trading days.
-bool signalWindowOpen(DateTime utc) => marketOpen(utc) && utc.hour >= 7 && utc.hour < 19;
+/// New signals: Monday 00:00 to Friday 21:00 UTC (same as Forex Signals Live).
+bool signalWindowOpen(DateTime utc) {
+  final wd = utc.weekday;
+  if (wd == DateTime.saturday || wd == DateTime.sunday) return false;
+  return !(wd == DateTime.friday && utc.hour >= 21);
+}
 
-double pipSizeOf(String pair) => pair.startsWith('BTC') ? 1 : (pair.startsWith('ETH') || pair.startsWith('XAU')) ? 0.1 : (pair.contains('JPY') ? 0.01 : 0.0001);
-double contractSizeOf(String pair) => (pair.startsWith('BTC') || pair.startsWith('ETH')) ? 1 : pair.startsWith('XAU') ? 100 : 100000; // Exness: 1 coin per lot
+/// Pip size per market (matches the server's pip_size()).
+double pipSizeOf(String pair) {
+  if (pair.startsWith('BTC/XAU')) return 0.01;
+  if (pair.startsWith('BTC') || pair == 'USTEC') return 1;
+  if (pair.startsWith('ETH') || pair.startsWith('XAU') || pair.startsWith('XPD')) return 0.1;
+  if (pair.startsWith('XAG') || pair == 'USOIL' || pair == 'UKOIL') return 0.01;
+  if (pair.startsWith('XNG')) return 0.001;
+  return pair.contains('JPY') ? 0.01 : 0.0001;
+}
+
+/// Price decimals per market (matches the server's price_decimals()).
+int decimalsOf(String pair) {
+  if (pair.startsWith('BTC/XAU')) return 4;
+  if (pair.startsWith('XAG') || pair.startsWith('XNG') || pair.contains('JPY')) return 3;
+  if (pair.contains('/USD') || pair == 'USOIL' || pair == 'UKOIL' || pair == 'USTEC') {
+    return pair.startsWith('EUR') || pair.startsWith('GBP') || pair.startsWith('AUD') || pair.startsWith('NZD') ? 5 : 2;
+  }
+  return 5;
+}
+
+/// Units per standard lot, as on Exness.
+double contractSizeOf(String pair) {
+  if (pair.startsWith('BTC') || pair.startsWith('ETH') || pair == 'USTEC') return 1;
+  if (pair.startsWith('XAU') || pair.startsWith('XPD')) return 100;
+  if (pair.startsWith('XAG')) return 5000;
+  if (pair == 'USOIL' || pair == 'UKOIL') return 1000;
+  if (pair.startsWith('XNG')) return 10000;
+  return 100000;
+}
+
+/// Friendly name for markets whose symbol isn't obvious.
+String marketName(String pair) => const {
+      'USOIL': 'WTI crude oil',
+      'UKOIL': 'Brent crude oil',
+      'USTEC': 'Nasdaq 100',
+      'XAG/USD': 'Silver',
+      'XNG/USD': 'Natural gas',
+      'XPD/USD': 'Palladium',
+      'BTC/XAU': 'Bitcoin in gold',
+      'XAU/USD': 'Gold',
+    }[pair] ??
+    pair;
 
 /// Approximate USD value of 1 pip for 1 standard lot, using latest prices when available.
 double pipValueUsdPerLot(String pair, List<PriceTick> prices) {
   final parts = pair.split('/');
-  final quote = parts[1];
+  final quote = parts.length > 1 ? parts[1] : 'USD'; // USOIL, UKOIL, USTEC are priced in dollars
   final inQuote = pipSizeOf(pair) * contractSizeOf(pair);
   if (quote == 'USD') return inQuote;
   double? find(String p) {
@@ -70,4 +114,5 @@ double pipValueUsdPerLot(String pair, List<PriceTick> prices) {
 
 const calculatorPairs = [
   'EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CAD', 'EUR/JPY', 'XAU/USD', 'BTC/USD', 'ETH/USD', 'NZD/USD', 'USD/CHF', 'GBP/JPY',
+  'XAG/USD', 'USOIL', 'UKOIL', 'USTEC', 'XNG/USD', 'XPD/USD', 'BTC/XAU',
 ];

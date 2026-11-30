@@ -146,7 +146,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
           child: Text(
             '• Win: TP1 reached (half closed at +1R, stop moved to entry). Reaching TP2 adds the second half at +2R.\n'
             '• Loss: stop loss hit before TP1. If a single candle touches both, it is counted as a loss.\n'
-            '• End of day: trades still open at 21:00 UTC are closed at market.\n'
+            '• Expiry: trades still open after 72 hours are closed at market.\n'
             '• Prices are mid-market without spread or commission. Past results do not guarantee future results.',
             style: TextStyle(color: AppColors.muted, height: 1.6, fontSize: 13),
           ),

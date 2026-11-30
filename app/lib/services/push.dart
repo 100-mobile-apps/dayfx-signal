@@ -54,7 +54,7 @@ NotificationDetails _details(String channel) => NotificationDetails(
       iOS: const DarwinNotificationDetails(),
     );
 
-/// Forex is closed Fri 21:00 UTC to Sun 21:00 UTC; the engine only runs 06:00-22:00 UTC.
+/// Forex is closed Fri 21:00 UTC to Sun 21:00 UTC; new signals publish Mon 00:00 - Fri 21:00 UTC.
 bool _worthPolling(DateTime utc) {
   final wd = utc.weekday, h = utc.hour;
   if (wd == DateTime.saturday) return false;
@@ -135,7 +135,7 @@ String resultText(String status) => switch (status) {
       'WIN' => 'WIN ✅',
       'LOSS' => 'Stopped out ❌',
       'BREAKEVEN' => 'Closed at breakeven',
-      'CLOSED_EOD' => 'Closed at end of day',
+      'CLOSED_EOD' => 'Closed at expiry (72h)',
       _ => status,
     };
 

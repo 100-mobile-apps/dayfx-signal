@@ -1,3 +1,5 @@
+import 'utils/market.dart';
+
 double _d(dynamic v) => v == null ? 0 : (v as num).toDouble();
 
 class AppUser {
@@ -78,8 +80,8 @@ class Signal {
   bool get isOpen => status == 'ACTIVE' || status == 'TP1';
   bool get isElite => tier == 'ELITE';
 
-  double get pipSize => pair.startsWith('XAU') ? 0.1 : (pair.contains('JPY') ? 0.01 : 0.0001);
-  int get decimals => pair.startsWith('XAU') ? 2 : (pair.contains('JPY') ? 3 : 5);
+  double get pipSize => pipSizeOf(pair);
+  int get decimals => decimalsOf(pair);
   double get riskPips => (entry - sl).abs() / pipSize;
   String fmt(double v) => v.toStringAsFixed(decimals);
 
