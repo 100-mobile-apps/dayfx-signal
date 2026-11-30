@@ -164,7 +164,7 @@ class _SignalDetailScreenState extends State<SignalDetailScreen> {
         const SizedBox(height: 10),
         const _Hint(
           'Plan: close half at TP1 and move your stop to entry — the rest runs risk-free to TP2. '
-          'Any trade still open at 21:00 UTC is closed (day trading, no overnight holds).',
+          'Any trade still open after 72 hours is closed at market.',
         ),
         ],
         const SectionTitle('Why this signal'),
@@ -194,7 +194,7 @@ class _SignalDetailScreenState extends State<SignalDetailScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(children: [
               _TimeRow('Signal published', df.format(s.createdAt)),
-              _TimeRow('Auto-close (end of day)', df.format(s.closesAt)),
+              _TimeRow('Auto-close (72h expiry)', df.format(s.closesAt)),
               if (s.closedAt != null) _TimeRow('Closed', df.format(s.closedAt!)),
               _TimeRow('Best move in your favour', '${s.maxFavorablePips.toStringAsFixed(1)} pips'),
             ]),

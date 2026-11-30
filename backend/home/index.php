@@ -23,7 +23,7 @@ try {
     $names = ['trend_pullback' => 'Trend pullback', 'break_retest' => 'Break & retest', 'london_breakout' => 'London breakout', 'news_momentum' => 'News momentum', 'manual' => 'Analyst call'];
     foreach ($pdo->query("SELECT pair, direction, created_at, score, strategy FROM signals WHERE closed_at IS NULL ORDER BY id DESC LIMIT 4")->fetchAll(PDO::FETCH_ASSOC) as $r)
         $data['live'][] = [$r['pair'], $r['direction'], $ts($r['created_at']), (int)$r['score'], $names[$r['strategy']] ?? null];
-    $labels = ['WIN' => 'Win (TP1+)', 'LOSS' => 'Stop loss', 'BREAKEVEN' => 'Breakeven', 'CLOSED_EOD' => 'Closed end of day'];
+    $labels = ['WIN' => 'Win (TP1+)', 'LOSS' => 'Stop loss', 'BREAKEVEN' => 'Breakeven', 'CLOSED_EOD' => 'Closed at expiry'];
     foreach ($pdo->query("SELECT pair, direction, entry, status, result_pips, closed_at FROM signals WHERE closed_at IS NOT NULL ORDER BY closed_at DESC LIMIT 8")->fetchAll(PDO::FETCH_ASSOC) as $r)
         $data['results'][] = [$r['pair'], $r['direction'], $px($r['entry']), '—', $labels[$r['status']] ?? $r['status'], (float)$r['result_pips'], $ts($r['closed_at'])];
 } catch (Throwable $e) {
@@ -47,7 +47,7 @@ $site = [
         ['plan', 'Full trade plan', 'Entry, stop loss beyond structure, TP1 at 1R and TP2 at 2R, with the reasons and a 0–100 confluence score.'],
         ['shield', 'Elite mode', 'Only the highest-confluence setups (score 85+), when you want fewer, stronger signals.'],
         ['news', 'News protection', 'No new signals within 30 minutes of high-impact news on either currency of the pair.'],
-        ['clock', 'Session timing', 'New signals only between 07:00 and 19:00 UTC; everything is closed by 21:00 UTC.'],
+        ['clock', 'Market hours', 'New signals from Monday 00:00 to Friday 21:00 UTC; London and New York hours score highest. Open trades close at market after 72 hours.'],
         ['chart', 'Every result tracked', 'Win rate, pips and results by strategy and tier, with daily, weekly and monthly reports.'],
         ['calc', 'Lot size calculator', 'Size each trade from your account and risk so one loss never hurts too much.'],
     ],
@@ -61,7 +61,7 @@ $site = [
         ['Are the signals really free?', 'Yes. Every signal, every level and the full track record are free on the web and in the app.'],
         ['What markets do you cover?', 'EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CAD, EUR/JPY and gold (XAU/USD).'],
         ['How are results counted?', 'A win is TP1 reached before the stop. If one candle touches both, it counts as a loss. After TP1 the stop moves to entry, so a later stop-out is breakeven on the second half.'],
-        ['Do you hold trades overnight?', 'No. New signals stop at 19:00 UTC and every open trade is closed at 21:00 UTC.'],
+        ['Do you hold trades overnight?', 'Yes, a trade can stay open for up to 72 hours. Any trade still open then is closed at market.'],
         ['Do you guarantee a win rate?', 'No. Nobody can. We publish every result so you can judge the record yourself.'],
         ['Is this financial advice?', 'No. Signals are rule-based information for education. Trading forex carries a high risk of loss.'],
     ],

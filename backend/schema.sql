@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS signals (
   result_pips DECIMAL(8,1) NULL,
   max_favorable_pips DECIMAL(8,1) NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL,            -- UTC
-  closes_at DATETIME NOT NULL,             -- UTC end-of-day cutoff
+  closes_at DATETIME NOT NULL,             -- UTC expiry: open trades close at market (72h after the signal)
   closed_at DATETIME NULL,
   INDEX idx_status (status),
   INDEX idx_created (created_at),

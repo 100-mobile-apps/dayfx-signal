@@ -11,18 +11,20 @@ return [
     // Free key from https://twelvedata.com (free plan: 800 credits/day, 8/min)
     'twelvedata_key' => 'CHANGE_ME',
 
-    // Day-trading pairs (Twelve Data symbol format)
-    'pairs' => ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CAD', 'EUR/JPY', 'GBP/JPY', 'XAU/USD'],  // BTC/ETH tried 24 Nov and removed: the forex-tuned M15 stops are too tight for crypto
+    // Markets. Forex and gold use Twelve Data; silver, oil, Nasdaq 100, natural gas, palladium and BTC/XAU
+    // use free Yahoo Finance data (see lib/MarketData.php). BTC/USD and ETH/USD have their own 24/7 swing
+    // engine (cron_crypto.php): the forex-tuned M15 stops were too tight for them.
+    'pairs' => ['EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CAD', 'EUR/JPY', 'GBP/JPY', 'XAU/USD',
+                'XAG/USD', 'USOIL', 'UKOIL', 'USTEC', 'XNG/USD', 'XPD/USD', 'BTC/XAU'],
 
     // Signals below this score are never published. Elite = 85+, High = 75+, Standard = MIN_SCORE+
     'min_score' => 70,
     'elite_score' => 85,
     'high_score' => 75,
 
-    // Trading window (UTC). Engine only creates signals inside it; all trades are closed at 'eod_close_utc'.
-    'session_start_utc' => 7,   // London open
-    'session_end_utc'   => 19,  // last new signal
-    'eod_close_utc'     => 21,  // force-close any open trade (day trading: no overnight holds)
+    // New signals: Mon 00:00 - Fri 21:00 UTC (same as Forex Signals Live). Session timing still affects the score.
+    // Open trades are closed at market after 'signal_expiry_hours' (like FX), not at the end of the day.
+    'signal_expiry_hours' => 72,
 
     // Block new signals this many minutes before/after a HIGH impact event on either currency of the pair
     'news_block_minutes' => 30,

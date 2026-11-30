@@ -66,17 +66,41 @@ function kv_set(string $k, $v): void
 /** Pip size for a symbol like EUR/USD, USD/JPY, XAU/USD */
 function pip_size(string $pair): float
 {
-    if (str_starts_with($pair, 'BTC')) return 1.0;   // same pip sizes as Forex Signals Live
-    if (str_starts_with($pair, 'ETH')) return 0.1;
-    if (str_starts_with($pair, 'XAU')) return 0.1;
-    return str_contains($pair, 'JPY') ? 0.01 : 0.0001;
+    return match (true) {
+        str_starts_with($pair, 'BTC/XAU') => 0.01,
+        str_starts_with($pair, 'BTC') => 1.0,   // same pip sizes as Forex Signals Live
+        str_starts_with($pair, 'ETH') => 0.1,
+        str_starts_with($pair, 'XAU') => 0.1,
+        str_starts_with($pair, 'XAG') => 0.01,
+        str_starts_with($pair, 'XPD') => 0.1,
+        $pair === 'USOIL' || $pair === 'UKOIL' => 0.01,
+        str_starts_with($pair, 'XNG') => 0.001,
+        $pair === 'USTEC' => 1.0,
+        str_contains($pair, 'JPY') => 0.01,
+        default => 0.0001,
+    };
 }
 
 function price_decimals(string $pair): int
 {
-    if (str_starts_with($pair, 'BTC') || str_starts_with($pair, 'ETH')) return 2;
-    if (str_starts_with($pair, 'XAU')) return 2;
-    return str_contains($pair, 'JPY') ? 3 : 5;
+    return match (true) {
+        str_starts_with($pair, 'BTC/XAU') => 4,
+        str_starts_with($pair, 'BTC'), str_starts_with($pair, 'ETH'), str_starts_with($pair, 'XAU'),
+        str_starts_with($pair, 'XPD'), $pair === 'USOIL', $pair === 'UKOIL', $pair === 'USTEC' => 2,
+        str_starts_with($pair, 'XAG'), str_starts_with($pair, 'XNG'), str_contains($pair, 'JPY') => 3,
+        default => 5,
+    };
+}
+
+/**
+ * Same publication window as Forex Signals Live: Monday 00:00 to Friday 21:00 UTC.
+ * Crypto trades every day.
+ */
+function can_publish(int $now, string $pair): bool
+{
+    if (str_starts_with($pair, 'BTC/USD') || str_starts_with($pair, 'ETH/')) return true;
+    $weekday = (int)gmdate('N', $now);
+    return $weekday <= 4 || ($weekday === 5 && (int)gmdate('G', $now) < 21);
 }
 
 function http_get_json(string $url, int $timeout = 20): ?array

@@ -6,7 +6,7 @@ declare(strict_types=1);
  *  - Same candle touches SL and TP1 while ACTIVE  -> counted as LOSS.
  *  - TP1 hit: half closed at +1R, stop moved to entry.
  *  - After TP1: TP2 -> WIN (+1.5R total); back to entry -> WIN (+0.5R total).
- *  - Still open at eod_close_utc -> closed at market (CLOSED_EOD / BREAKEVEN).
+ *  - Still open at closes_at (72h after the signal) -> closed at market (CLOSED_EOD / BREAKEVEN).
  * Returns list of [signal, newStatus] transitions for notifications.
  */
 final class Tracker
