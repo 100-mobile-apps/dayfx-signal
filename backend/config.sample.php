@@ -16,6 +16,8 @@ return [
 
     // Signals below this score are never published. Elite = 85+, High = 75+, Standard = MIN_SCORE+
     'min_score' => 70,
+    'trend_pullback_min_score' => 80, // trend pullbacks scored 70-79 lost 60% (Nov 2026)
+    'min_stop_atr' => 1.2,            // stops at least 1.2 x M15 ATR (backtest: -1.9R -> +12.6R)
     'elite_score' => 85,
     'high_score' => 75,
 

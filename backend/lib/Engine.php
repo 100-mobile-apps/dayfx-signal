@@ -15,7 +15,7 @@ require_once __DIR__ . '/News.php';
  *   RSI / momentum health      10
  *   Volatility (ATR regime)    10
  *   Session timing             10
- * Hard filters (setup rejected outright): outside session, high-impact news within the block window,
+ * Hard filters (setup rejected outright): market closed, high-impact news within the block window,
  * counter-trend pullbacks, no room to 1R, abnormal SL size, existing open trade on the pair.
  */
 final class Engine
@@ -62,8 +62,8 @@ final class Engine
     public function run(): ?array
     {
         if (count($this->m15) < 300 || count($this->h1) < 60) return null;
-        $hour = (int)gmdate('G', $this->now);
-        if ($hour < cfg('session_start_utc') || $hour >= cfg('session_end_utc')) return null;
+        // Publication hours (Mon 00:00 - Fri 21:00 UTC, like FX) are enforced by can_publish() in cron.php.
+        // Session timing still scores: London / New York hours earn more than the Asian session.
 
         $candidates = [];
         foreach (['trendPullback', 'breakRetest', 'londonBreakout', 'newsMomentum'] as $fn) {
@@ -251,6 +251,13 @@ final class Engine
         $i = $this->last; $atr = $this->atr[$i];
         $risk = abs($entry - $sl);
         if ($risk < 0.6 * $atr || $risk > 3 * $atr) return null;             // abnormal stop
+        // Minimum stop: widen to min_stop_atr x M15 ATR (TPs follow, still 1R/2R). Backtest ~50 days, 8 pairs:
+        // today's stops -1.9R over 277 trades; 1.2 ATR +12.6R over 260 (1.5: +1.4R, 2.0: -2.8R).
+        $minStop = (float)(cfg('min_stop_atr') ?? 0);
+        if ($minStop > 0 && $risk < $minStop * $atr) {
+            $sl = $dir === 'BUY' ? $entry - $minStop * $atr : $entry + $minStop * $atr;
+            $risk = abs($entry - $sl);
+        }
         if ($dir === 'BUY' && $sl >= $entry) return null;
         if ($dir === 'SELL' && $sl <= $entry) return null;
 
