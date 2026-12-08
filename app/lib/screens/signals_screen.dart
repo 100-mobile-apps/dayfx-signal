@@ -20,6 +20,7 @@ class SignalsScreenState extends State<SignalsScreen> {
   bool? _eliteFilter; // null = follow account setting
   List<Signal> _items = [];
   Stats? _week;
+  Map<String, double> _prices = {};
   String? _error;
   bool _loading = true;
   bool _loadingMore = false;
@@ -52,11 +53,13 @@ class SignalsScreenState extends State<SignalsScreen> {
       final results = await Future.wait([
         Api.instance.signals(scope: _scope, eliteOnly: _elite),
         Api.instance.stats('week', eliteOnly: _elite),
+        Api.instance.prices().catchError((_) => <PriceTick>[]),
       ]);
       if (!mounted) return;
       setState(() {
         _items = results[0] as List<Signal>;
         _week = results[1] as Stats;
+        _prices = {for (final t in results[2] as List<PriceTick>) t.pair: t.price};
         _error = null;
         _hasMore = _scope == 'history' && _items.length >= 30;
       });
@@ -188,7 +191,7 @@ class SignalsScreenState extends State<SignalsScreen> {
       ];
     }
     return [
-      for (final s in _items) Padding(padding: const EdgeInsets.only(bottom: 12), child: SignalCard(s)),
+      for (final s in _items) Padding(padding: const EdgeInsets.only(bottom: 12), child: SignalCard(s, livePrice: _prices[s.pair])),
       if (_loadingMore) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
     ];
   }
