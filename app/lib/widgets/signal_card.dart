@@ -6,7 +6,15 @@ import 'common.dart';
 
 class SignalCard extends StatelessWidget {
   final Signal s;
-  const SignalCard(this.s, {super.key});
+  /// Latest market price for this pair, used to show live pips on an open signal.
+  final double? livePrice;
+  const SignalCard(this.s, {super.key, this.livePrice});
+
+  double? get _livePips {
+    final p = livePrice;
+    if (p == null || !s.isOpen || s.pair.startsWith('BTC') || s.pair.startsWith('ETH')) return null;
+    return (p - s.entry) * (s.isBuy ? 1 : -1) / s.pipSize;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +51,18 @@ class SignalCard extends StatelessWidget {
                       style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                 ]),
               ),
-              ScoreRing(score: s.score, color: tierColor(s.tier), size: 42),
+              if (_livePips != null)
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text('${_livePips! >= 0 ? '+' : ''}${_livePips!.toStringAsFixed(_livePips!.abs() >= 100 ? 0 : 1)}',
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: tabular,
+                          color: _livePips! >= 0 ? AppColors.green : AppColors.red)),
+                  const Text('pips', style: TextStyle(color: AppColors.muted, fontSize: 11)),
+                ])
+              else
+                ScoreRing(score: s.score, color: tierColor(s.tier), size: 42),
             ]),
             const SizedBox(height: 14),
             if (s.locked)
@@ -71,6 +90,7 @@ class SignalCard extends StatelessWidget {
             const SizedBox(height: 14),
             Row(children: [
               Pill(tierLabel(s.tier), color: tierColor(s.tier), icon: s.isElite ? Icons.workspace_premium_rounded : null),
+              if (_livePips != null) ...[const SizedBox(width: 6), Pill('SCORE ${s.score}', color: AppColors.muted)],
               const SizedBox(width: 6),
               Pill(st.label, color: st.color),
               const Spacer(),
