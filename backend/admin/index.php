@@ -61,7 +61,7 @@ if (!$me) {
         }
     }
     ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>DayFX Admin</title><link rel="stylesheet" href="admin.css?v=1"></head><body class="login">
+<title>DayFX Admin</title><link rel="stylesheet" href="admin.css?v=2"><link rel="stylesheet" href="admin-shell.css?v=1"><script defer src="admin-shell.js?v=1"></script></head><body class="login">
 <form method="post" class="card loginbox"><div class="brand"><img src="../app/icon.png" alt="">DayFX Admin</div>
 <?= $err ? "<div class=err>{$h($err)}</div>" : '' ?>
 <label><span>Email</span><input name="email" type="email" required autofocus></label>
@@ -544,10 +544,10 @@ else { echo '<div class="err">Page not found</div>'; }
 
 $body = ob_get_clean();
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title><?= $h(strip_tags(explode(' <', $NAV[$P] ?? 'Admin')[0])) ?> · DayFX Admin</title><link rel="stylesheet" href="admin.css?v=1"></head><body>
-<div class="shell"><aside class="side"><div class="brand"><img src="../app/icon.png" alt="">DayFX <small>admin</small></div>
+<title><?= $h(strip_tags(explode(' <', $NAV[$P] ?? 'Admin')[0])) ?> · DayFX Admin</title><link rel="stylesheet" href="admin.css?v=2"><link rel="stylesheet" href="admin-shell.css?v=1"><script defer src="admin-shell.js?v=1"></script></head><body>
+<div class="shell platform-admin"><aside class="side"><div class="brand"><img src="../app/icon.png" alt="">DayFX <small>admin</small></div>
 <nav><?php foreach ($NAV as $k2 => $v): ?><a href="?p=<?= $k2 ?>" class="<?= $P === $k2 || ($P === 'user' && $k2 === 'users') ? 'on' : '' ?>"><?= $v ?></a><?php endforeach ?></nav>
 <div class="grow"></div><a href="../app/" class="mute small">Open web app ↗</a><div class="mute small" style="margin-top:8px"><?= $h($me['email']) ?> · <a href="?p=logout">Sign out</a></div></aside>
 <main class="main"><?= $flash ? '<div class="flash">' . $h($flash) . '</div>' : '' ?><?= $body ?></main></div>
-<script>document.querySelector('.side .brand').onclick=()=>document.body.classList.toggle('navopen')</script>
+
 </body></html>
