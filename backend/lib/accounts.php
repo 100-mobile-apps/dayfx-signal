@@ -141,7 +141,7 @@ function ref_link(string $code): string
 
 function premium_on(): bool
 {
-    return (bool)setting('premium_enabled');
+    return getenv('DAYFX_PAID_LAUNCH') === '1' && (bool)setting('premium_enabled');
 }
 
 /** Would this live signal be hidden from a free user right now? */
