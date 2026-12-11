@@ -12,7 +12,7 @@ class SignalCard extends StatelessWidget {
 
   double? get _livePips {
     final p = livePrice;
-    if (p == null || !s.isOpen || s.pair.startsWith('BTC') || s.pair.startsWith('ETH')) return null;
+    if (p == null || !s.isOpen) return null;
     return (p - s.entry) * (s.isBuy ? 1 : -1) / s.pipSize;
   }
 
