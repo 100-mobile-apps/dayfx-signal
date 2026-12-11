@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -150,9 +153,25 @@ void callbackDispatcher() {
   });
 }
 
+/// Firebase settings passed at build time (kept out of this public repo).
+FirebaseOptions? _firebaseOptions() {
+  const apiKey = String.fromEnvironment('FIREBASE_API_KEY');
+  const appId = String.fromEnvironment('FIREBASE_APP_ID');
+  const senderId = String.fromEnvironment('FIREBASE_SENDER_ID');
+  const projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+  if (apiKey.isEmpty || appId.isEmpty || senderId.isEmpty || projectId.isEmpty) return null;
+  return const FirebaseOptions(apiKey: apiKey, appId: appId, messagingSenderId: senderId, projectId: projectId);
+}
+
+/// Server topics (see backend lib/Notifier.php).
+const _topicAll = 'signals_all', _topicElite = 'signals_elite', _topicResults = 'results';
+
 class PushService {
   PushService._();
   static final PushService instance = PushService._();
+
+  /// True when Firebase push is set up: alerts arrive instantly and the 15-minute poll is off.
+  bool fcm = false;
 
   final _taps = StreamController<int>.broadcast();
 
@@ -167,9 +186,48 @@ class PushService {
     if (id != null) _taps.add(id);
   }
 
+  Future<void> _initFirebase() async {
+    final options = _firebaseOptions();
+    if (options == null || !Platform.isAndroid) return; // only the Android app is registered in Firebase
+    try {
+      await Firebase.initializeApp(options: options);
+      // App open: show the alert ourselves (Android doesn't while the app is in front).
+      FirebaseMessaging.onMessage.listen((m) async {
+        final n = m.notification;
+        if (n == null) return;
+        final id = int.tryParse('${m.data['signal_id']}');
+        await _plugin.show(id ?? DateTime.now().millisecondsSinceEpoch ~/ 1000, n.title, n.body,
+            _details(m.data['type'] == 'result' ? 'results' : 'signals'), payload: id?.toString());
+      });
+      FirebaseMessaging.onMessageOpenedApp.listen((m) {
+        final id = int.tryParse('${m.data['signal_id']}');
+        if (id != null) _taps.add(id);
+      });
+      final initial = await FirebaseMessaging.instance.getInitialMessage();
+      final id = int.tryParse('${initial?.data['signal_id']}');
+      if (id != null) Future.delayed(const Duration(milliseconds: 800), () => _taps.add(id));
+      fcm = true;
+    } catch (e) {
+      debugPrint('Firebase push unavailable, using the background poll: $e');
+    }
+  }
+
+  Future<void> _syncTopics({required bool enabled}) async {
+    if (!fcm) return;
+    final prefs = await SharedPreferences.getInstance();
+    final elite = prefs.getBool('elite_only') ?? false;
+    final results = prefs.getBool('result_alerts') ?? true;
+    final m = FirebaseMessaging.instance;
+    Future<void> set(String t, bool on) => on ? m.subscribeToTopic(t) : m.unsubscribeFromTopic(t);
+    await set(_topicAll, enabled && !elite);
+    await set(_topicElite, enabled && elite);
+    await set(_topicResults, enabled && results);
+  }
+
   Future<void> init() async {
     try {
       await _initPlugin(onTap: _handleTap);
+      await _initFirebase();
       if (Platform.isAndroid) await Workmanager().initialize(callbackDispatcher);
       final launch = await _plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp == true) {
@@ -197,9 +255,17 @@ class PushService {
     try {
       if (!enabled) {
         if (Platform.isAndroid) await Workmanager().cancelByUniqueName(_taskName);
+        await _syncTopics(enabled: false);
         return;
       }
       await requestPermission();
+      if (fcm) {
+        // Instant push: no need for the 15-minute poll (it would send duplicates).
+        await Workmanager().cancelByUniqueName(_taskName);
+        await _syncTopics(enabled: true);
+        unawaited(pollAndNotify(force: true)); // keeps the "known" list current
+        return;
+      }
       if (Platform.isAndroid) {
         await Workmanager().registerPeriodicTask(
           _taskName,
@@ -218,12 +284,13 @@ class PushService {
   }
 
   /// Poll right now (used while the app is open). Returns how many alerts were shown.
-  Future<int> pollNow() => pollAndNotify();
+  Future<int> pollNow() => fcm ? Future.value(0) : pollAndNotify();
 
   /// Logout / delete account.
   Future<void> stop() async {
     try {
       if (Platform.isAndroid) await Workmanager().cancelByUniqueName(_taskName);
+      await _syncTopics(enabled: false);
     } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kKnown);
