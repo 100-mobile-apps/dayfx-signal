@@ -43,8 +43,27 @@ bool marketOpen(DateTime utc) {
 /// Signals are only generated 07:00–19:00 UTC on trading days.
 bool signalWindowOpen(DateTime utc) => marketOpen(utc) && utc.hour >= 7 && utc.hour < 19;
 
-double pipSizeOf(String pair) => pair.startsWith('BTC') ? 1 : (pair.startsWith('ETH') || pair.startsWith('XAU')) ? 0.1 : (pair.contains('JPY') ? 0.01 : 0.0001);
-double contractSizeOf(String pair) => (pair.startsWith('BTC') || pair.startsWith('ETH')) ? 1 : pair.startsWith('XAU') ? 100 : 100000; // Exness: 1 coin per lot
+/// Same pip sizes as the server (backend lib/bootstrap.php pip_size).
+double pipSizeOf(String pair) {
+  if (pair.startsWith('BTC/XAU')) return 0.01;
+  if (pair.startsWith('BTC')) return 1.0;
+  if (pair.startsWith('ETH')) return 0.1;
+  if (pair.startsWith('XAU') || pair.startsWith('XPD')) return 0.1;
+  if (pair.startsWith('XAG')) return 0.01;
+  if (pair == 'USOIL' || pair == 'UKOIL') return 0.01;
+  if (pair.startsWith('XNG')) return 0.001;
+  if (pair == 'USTEC') return 1.0;
+  return pair.contains('JPY') ? 0.01 : 0.0001;
+}
+
+int decimalsOf(String pair) {
+  if (pair.startsWith('BTC/XAU')) return 4;
+  if (pair.startsWith('BTC') || pair.startsWith('ETH') || pair.startsWith('XAU') || pair.startsWith('XPD') ||
+      pair == 'USOIL' || pair == 'UKOIL' || pair == 'USTEC') return 2;
+  if (pair.startsWith('XAG') || pair.startsWith('XNG') || pair.contains('JPY')) return 3;
+  return 5;
+}
+double contractSizeOf(String pair) => pair.startsWith('XAU') ? 100 : (pair.startsWith('BTC') || pair.startsWith('ETH')) ? 1 : 100000;
 
 /// Approximate USD value of 1 pip for 1 standard lot, using latest prices when available.
 double pipValueUsdPerLot(String pair, List<PriceTick> prices) {
