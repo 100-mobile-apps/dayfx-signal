@@ -63,12 +63,15 @@ class Api {
   Future<Map<String, dynamic>> delete(String path) => _send(http.delete(_uri(path), headers: _headers));
 
   // ------------------------------------------------------------------ endpoints
-  Future<List<Signal>> signals({String scope = 'active', bool eliteOnly = false, int? beforeId, int limit = 30}) async {
+  Future<List<Signal>> signals(
+      {String scope = 'active', bool eliteOnly = false, int? beforeId, int limit = 30, DateTime? from, DateTime? to}) async {
     final r = await get('/signals', {
       'scope': scope,
       'limit': '$limit',
       if (eliteOnly) 'tier': 'elite',
       if (beforeId != null) 'before_id': '$beforeId',
+      if (from != null) 'from': from.toUtc().toIso8601String(),
+      if (to != null) 'to': to.toUtc().toIso8601String(),
     });
     return (r['signals'] as List).map((e) => Signal.fromJson(e as Map<String, dynamic>)).toList();
   }
@@ -78,6 +81,9 @@ class Api {
 
   Future<Stats> stats(String period, {bool eliteOnly = false}) async =>
       Stats.fromJson(await get('/stats', {'period': period, if (eliteOnly) 'tier': 'elite'}));
+
+  Future<ReportsData> reports(String period, {bool eliteOnly = false}) async =>
+      ReportsData.fromJson(await get('/reports', {'period': period, if (eliteOnly) 'tier': 'elite'}));
 
   Future<List<NewsEvent>> news() async {
     final r = await get('/news');
