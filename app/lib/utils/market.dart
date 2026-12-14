@@ -40,11 +40,11 @@ bool marketOpen(DateTime utc) {
   return true;
 }
 
-/// New signals: Monday 00:00 to Friday 21:00 UTC (same as Forex Signals Live).
+/// New signals: weekdays 06:00–21:00 UTC (the server takes no new entries overnight).
 bool signalWindowOpen(DateTime utc) {
   final wd = utc.weekday;
   if (wd == DateTime.saturday || wd == DateTime.sunday) return false;
-  return !(wd == DateTime.friday && utc.hour >= 21);
+  return utc.hour >= 6 && utc.hour < 21;
 }
 
 /// Same pip sizes as the server (backend lib/bootstrap.php pip_size).

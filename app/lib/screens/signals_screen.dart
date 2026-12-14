@@ -185,7 +185,7 @@ class SignalsScreenState extends State<SignalsScreen> {
           message: _scope == 'active'
               ? (open
                   ? 'No setup meets the ${_elite ? 'Elite' : 'quality'} bar right now. The engine checks every 15 minutes — you\'ll get a push the moment one appears.'
-                  : 'Signals are generated during London and New York hours on trading days. Get ready for the next session.')
+                  : 'New signals are generated on weekdays from 06:00 to 21:00 UTC. Get ready for the next session.')
               : 'Closed trades and their results will appear here.',
         ),
       ];

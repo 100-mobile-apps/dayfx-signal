@@ -108,7 +108,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             Text(
               signalWindowOpen(nowUtc)
                   ? 'Signal engine is active (London & New York hours).'
-                  : 'Signal engine is idle — it scans 07:00–19:00 UTC on trading days.',
+                  : 'Signal engine is idle — it scans 06:00–21:00 UTC, Monday to Friday.',
               style: const TextStyle(color: AppColors.muted, fontSize: 12),
             ),
             SectionTitle('Prices', trailing: Text('updates every 15 min', style: const TextStyle(color: AppColors.faint, fontSize: 11))),
