@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../services/push.dart';
 import '../widgets/dev_promo.dart';
+import '../widgets/whatsapp_fab.dart';
 import 'news_screen.dart';
 import 'results_screen.dart';
 import 'settings_screen.dart';
@@ -55,6 +56,7 @@ class _HomeShellState extends State<HomeShell> {
         const ToolsScreen(),
         const SettingsScreen(),
       ]),
+      floatingActionButton: _tab <= 2 ? const WhatsAppFab() : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
