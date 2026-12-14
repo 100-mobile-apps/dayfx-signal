@@ -18,7 +18,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       icon: Icons.candlestick_chart_rounded,
       color: AppColors.green,
       title: 'Forex day-trading signals',
-      body: 'Intraday setups on the majors and gold, built from price action: trend pullbacks, break & retest and the London breakout. Every trade closes the same day.',
+      body: 'Price-action setups on forex, gold, oil and more: trend pullbacks, break & retest and the London breakout. Open trades close within 72 hours.',
     ),
     (
       icon: Icons.bolt_rounded,
