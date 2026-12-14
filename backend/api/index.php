@@ -16,6 +16,21 @@ function out($data, int $code = 200): never
     exit;
 }
 function fail(string $msg, int $code = 400): never { out(['error' => $msg], $code); }
+function stats_agg(array $rows): array
+{
+        $w = $l = $be = 0; $pips = 0.0;
+        foreach ($rows as $r) {
+            $p = (float)$r['result_pips'];
+            $pips += $p;
+            if ($r['status'] === 'BREAKEVEN') $be++;
+            elseif ($p > 0) $w++;
+            else $l++;
+        }
+        $decided = $w + $l;
+        return ['wins' => $w, 'losses' => $l, 'breakeven' => $be, 'total' => count($rows),
+            'win_rate' => $decided ? round($w / $decided * 100, 1) : null, 'pips' => round($pips, 1)];
+}
+
 function body(): array
 {
     $b = json_decode(file_get_contents('php://input') ?: '[]', true);
@@ -355,6 +370,8 @@ try {
         $params = [];
         if (($_GET['tier'] ?? '') === 'elite') $where .= " AND tier = 'ELITE'";
         if (!empty($_GET['before_id'])) { $where .= ' AND id < ?'; $params[] = (int)$_GET['before_id']; }
+        if (!empty($_GET['from'])) { $where .= ' AND closed_at >= ?'; $params[] = gmdate('Y-m-d H:i:s', strtotime((string)$_GET['from'])); }
+        if (!empty($_GET['to'])) { $where .= ' AND closed_at < ?'; $params[] = gmdate('Y-m-d H:i:s', strtotime((string)$_GET['to'])); }
         $st = db()->prepare("SELECT * FROM signals WHERE $where ORDER BY id DESC LIMIT $limit");
         $st->execute($params);
         out(['signals' => array_map(fn($s) => signal_out($s, $user), $st->fetchAll())]);
@@ -379,19 +396,7 @@ try {
         $st = db()->prepare("SELECT * FROM signals WHERE created_at >= ? AND status NOT IN ('ACTIVE','TP1') $tierSql");
         $st->execute([$from]);
         $rows = $st->fetchAll();
-        $agg = function (array $rows): array {
-            $w = $l = $be = 0; $pips = 0.0;
-            foreach ($rows as $r) {
-                $p = (float)$r['result_pips'];
-                $pips += $p;
-                if ($r['status'] === 'BREAKEVEN') $be++;
-                elseif ($p > 0) $w++;
-                else $l++;
-            }
-            $decided = $w + $l;
-            return ['wins' => $w, 'losses' => $l, 'breakeven' => $be, 'total' => count($rows),
-                'win_rate' => $decided ? round($w / $decided * 100, 1) : null, 'pips' => round($pips, 1)];
-        };
+        $agg = 'stats_agg';
         $by = function (string $field) use ($rows, $agg): array {
             $g = [];
             foreach ($rows as $r) $g[$r[$field]][] = $r;
@@ -411,13 +416,129 @@ try {
             $series[] = ['date' => $d] + $agg($daily[$d] ?? []);
         }
         $strategies = array_map(fn($x) => $x + ['name' => Notifier::strategyName($x['key'])], $by('strategy'));
+
+        // ranking by market, best first
+        $byPair = $by('pair');
+        usort($byPair, fn($a, $b) => $b['pips'] <=> $a['pips']);
+        // average win / loss and profit factor
+        $winP = $lossP = [];
+        foreach ($rows as $r) {
+            if ($r['status'] === 'BREAKEVEN') continue;
+            $p = (float)$r['result_pips'];
+            if ($p > 0) $winP[] = $p; else $lossP[] = abs($p);
+        }
+        $sumW = array_sum($winP); $sumL = array_sum($lossP);
+        // growth curve: cumulative pips in close order
+        $closed = $rows;
+        usort($closed, fn($a, $b) => strcmp((string)$a['closed_at'], (string)$b['closed_at']));
+        $equity = []; $cum = 0.0;
+        foreach ($closed as $r) { $cum += (float)$r['result_pips']; $equity[] = ['t' => $r['closed_at'], 'v' => round($cum, 1)]; }
+        if (count($equity) > 200) {
+            $step = count($equity) / 200; $thin = [];
+            for ($i = 0; $i < 200; $i++) $thin[] = $equity[(int)floor($i * $step)];
+            $thin[199] = end($equity); $equity = $thin;
+        }
+        // monthly totals (by close month)
+        $months = [];
+        foreach ($closed as $r) $months[substr((string)$r['closed_at'], 0, 7)][] = $r;
+        $monthly = [];
+        foreach ($months as $m => $v) $monthly[] = ['month' => $m] + $agg($v);
+        $st = db()->prepare("SELECT COUNT(*) FROM signals WHERE status IN ('ACTIVE','TP1') $tierSql");
+        $st->execute();
         out([
             'period' => $period,
             'summary' => $agg($rows),
             'by_strategy' => $strategies,
             'by_tier' => $by('tier'),
+            'by_pair' => $byPair,
+            'avg_win' => $winP ? round($sumW / count($winP), 1) : 0.0,
+            'avg_loss' => $lossP ? round($sumL / count($lossP), 1) : 0.0,
+            'profit_factor' => $sumL > 0 ? round($sumW / $sumL, 2) : null,
+            'best_pair' => ($byPair && $byPair[0]['pips'] > 0) ? $byPair[0]['key'] : null,
+            'running' => (int)$st->fetchColumn(),
+            'equity' => $equity,
+            'monthly' => $monthly,
             'daily' => $series,
             'engine_heartbeat' => kv_get('engine_heartbeat'),
+        ]);
+    }
+
+    // ---------------------------------------------------------- daily / weekly / monthly reports
+    if ($route === '/reports' && $method === 'GET') {
+        $period = in_array($_GET['period'] ?? '', ['daily', 'weekly', 'monthly'], true) ? $_GET['period'] : 'daily';
+        $tierSql = ($_GET['tier'] ?? '') === 'elite' ? " AND tier = 'ELITE'" : '';
+        $agg = 'stats_agg';
+        $today = strtotime(gmdate('Y-m-d'));
+        $ranges = [];
+        if ($period === 'daily') {
+            for ($d = $today; count($ranges) < 30; $d -= 86400) {
+                if ((int)gmdate('N', $d) >= 6) continue; // trading days only
+                $ranges[] = [$d, $d + 86400, gmdate('D j M', $d)];
+            }
+        } elseif ($period === 'weekly') {
+            $mon = $today - ((int)gmdate('N', $today) - 1) * 86400;
+            for ($i = 0; $i < 12; $i++) {
+                $s = $mon - $i * 7 * 86400;
+                $ranges[] = [$s, $s + 7 * 86400, 'Week of ' . gmdate('j M', $s)];
+            }
+        } else {
+            $m0 = strtotime(gmdate('Y-m-01'));
+            for ($i = 0; $i < 12; $i++) {
+                $s = strtotime("-$i month", $m0);
+                $ranges[] = [$s, strtotime('+1 month', $s), gmdate('F Y', $s)];
+            }
+        }
+        $from = gmdate('Y-m-d H:i:s', end($ranges)[0]);
+        $st = db()->prepare("SELECT pair, status, result_pips, closed_at FROM signals
+                             WHERE closed_at >= ? AND status NOT IN ('ACTIVE','TP1') $tierSql");
+        $st->execute([$from]);
+        $closedRows = $st->fetchAll();
+        $st = db()->prepare("SELECT created_at FROM signals WHERE created_at >= ? $tierSql");
+        $st->execute([$from]);
+        $openedAt = array_map(fn($r) => strtotime($r['created_at'] . ' UTC'), $st->fetchAll());
+        $inRange = fn(array $rows, int $a, int $b) => array_values(array_filter($rows, function ($r) use ($a, $b) {
+            $t = strtotime($r['closed_at'] . ' UTC'); return $t >= $a && $t < $b;
+        }));
+        $row = function (array $rows) use ($agg): array {
+            $a = $agg($rows);
+            $pp = [];
+            foreach ($rows as $r) $pp[$r['pair']] = ($pp[$r['pair']] ?? 0) + (float)$r['result_pips'];
+            arsort($pp);
+            $best = $pp ? array_key_first($pp) : null; $worst = $pp ? array_key_last($pp) : null;
+            return $a + ['closed' => count($rows),
+                'best_pair' => $best, 'best_pips' => $best ? round($pp[$best], 1) : null,
+                'worst_pair' => $worst, 'worst_pips' => $worst ? round($pp[$worst], 1) : null];
+        };
+        $items = [];
+        foreach ($ranges as [$a, $b, $label]) {
+            $items[] = ['label' => $label, 'start' => gmdate('c', $a), 'end' => gmdate('c', $b),
+                'opened' => count(array_filter($openedAt, fn($t) => $t >= $a && $t < $b))] + $row($inRange($closedRows, $a, $b));
+        }
+        // headline tiles
+        $mon = $today - ((int)gmdate('N', $today) - 1) * 86400;
+        $tile = function (int $a) use ($tierSql, $agg): array {
+            $st = db()->prepare("SELECT status, result_pips FROM signals WHERE closed_at >= ? AND status NOT IN ('ACTIVE','TP1') $tierSql");
+            $st->execute([gmdate('Y-m-d H:i:s', $a)]);
+            return $agg($st->fetchAll());
+        };
+        $st = db()->prepare("SELECT status, result_pips, created_at FROM signals WHERE status NOT IN ('ACTIVE','TP1') $tierSql");
+        $st->execute();
+        $all = $st->fetchAll();
+        $allAgg = $agg($all);
+        $since = $all ? min(array_column($all, 'created_at')) : null;
+        out([
+            'period' => $period,
+            'timezone' => 'UTC',
+            'items' => $items,
+            'summary' => [
+                'today' => $tile($today),
+                'week' => $tile($mon),
+                'month' => $tile(strtotime(gmdate('Y-m-01'))),
+                'all_closed' => $allAgg['total'],
+                'all_win_rate' => $allAgg['win_rate'] ?? 0,
+                'all_pips' => $allAgg['pips'],
+                'since' => $since ? gmdate('c', strtotime($since . ' UTC')) : null,
+            ],
         ]);
     }
 
