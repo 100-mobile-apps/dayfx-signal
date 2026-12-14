@@ -47,7 +47,7 @@ final class Notifier
             'WIN' => 'WIN ✅',
             'LOSS' => 'Stopped out ❌',
             'BREAKEVEN' => 'Closed at breakeven',
-            'CLOSED_EOD' => 'Closed at end of day',
+            'CLOSED_EOD' => 'Closed at expiry (72h)',
         ][$s['status']] ?? $s['status'];
         $pips = $s['result_pips'] !== null ? sprintf(' (%+.1f pips)', $s['result_pips']) : '';
         $title = "{$s['direction']} {$s['pair']}: $label";

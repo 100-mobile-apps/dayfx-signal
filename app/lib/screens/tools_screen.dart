@@ -124,7 +124,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     ListTile(
                       title: Text(p.pair, style: const TextStyle(fontWeight: FontWeight.w700)),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(p.price.toStringAsFixed(p.pair.startsWith('XAU') ? 2 : (p.pair.contains('JPY') ? 3 : 5)),
+                        Text(p.price.toStringAsFixed(decimalsOf(p.pair)),
                             style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: tabular)),
                         const SizedBox(width: 12),
                         SizedBox(

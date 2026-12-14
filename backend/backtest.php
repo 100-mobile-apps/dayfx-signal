@@ -53,7 +53,7 @@ if (isset($opts['csv'])) {
 }
 
 $all = [];
-$eod = (int)cfg('eod_close_utc');
+$expiryHours = (int)(cfg('signal_expiry_hours') ?? 72);
 foreach ($datasets as $pair => $m15) {
     $n = count($m15);
     if ($n < 1200) { echo "$pair: not enough data ($n bars)\n"; continue; }
@@ -66,7 +66,7 @@ foreach ($datasets as $pair => $m15) {
         if (($perDay[$day] ?? 0) >= 3) continue;
         $sig = (new Engine($pair, array_slice($m15, $i - 999, 1000)))->run();
         if (!$sig || $sig['score'] < $minScore) continue;
-        $sig['closes_at'] = gmdate('Y-m-d', $barClose) . sprintf(' %02d:00:00', $eod);
+        $sig['closes_at'] = gmdate('Y-m-d H:i:s', $barClose + $expiryHours * 3600);
         [$status, $pips, , $closedAt] = Tracker::simulate($sig, array_slice($m15, $i + 1), $endTs);
         if ($status === 'ACTIVE' || $status === 'TP1') break; // still open at end of data
         $sig['status'] = $status; $sig['pips'] = round((float)$pips, 1);

@@ -156,8 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $reasons = array_values(array_filter(array_map('trim', explode("\n", (string)($_POST['reasons'] ?? '')))));
             if (!$reasons) $reasons = ['Analyst call'];
             $now = now_utc();
-            $eod = gmdate('Y-m-d') . sprintf(' %02d:00:00', (int)cfg('eod_close_utc'));
-            if (strtotime($eod . ' UTC') <= time()) $eod = gmdate('Y-m-d H:i:s', strtotime($eod . ' UTC') + 86400);
+            $eod = gmdate('Y-m-d H:i:s', time() + (int)(cfg('signal_expiry_hours') ?? 72) * 3600); // expiry, like FX
             db()->prepare("INSERT INTO signals (pair, direction, strategy, tier, score, entry, sl, tp1, tp2, reasons, created_at, closes_at)
                            VALUES (?, ?, 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 ->execute([$pair, $dir, $tier, $score, $nums['entry'], $nums['sl'], $nums['tp1'], $nums['tp2'], json_encode($reasons), $now, $eod]);
@@ -209,7 +208,7 @@ $cur = setting('currency');
 $pill = fn(string $t, string $c) => "<span class=\"pill p-$c\">" . htmlspecialchars($t) . '</span>';
 $statusPill = fn(string $s) => [
     'ACTIVE' => $pill('Running', 'blue'), 'TP1' => $pill('TP1', 'green'), 'WIN' => $pill('Win', 'green'), 'LOSS' => $pill('Loss', 'red'),
-    'BREAKEVEN' => $pill('BE', 'gray'), 'CLOSED_EOD' => $pill('EOD', 'gray'),
+    'BREAKEVEN' => $pill('BE', 'gray'), 'CLOSED_EOD' => $pill('Expired', 'gray'),
     'pending' => $pill('Pending', 'gold'), 'success' => $pill('Paid', 'green'), 'failed' => $pill('Failed', 'red'), 'refunded' => $pill('Refunded', 'gray'),
     'requested' => $pill('Requested', 'blue'), 'paid' => $pill('Paid', 'green'), 'rejected' => $pill('Rejected', 'red'),
     'earned' => $pill('Earned', 'green'), 'void' => $pill('Void', 'gray'),

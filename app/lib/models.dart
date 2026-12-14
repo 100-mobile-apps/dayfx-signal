@@ -1,4 +1,5 @@
 import 'utils/market.dart';
+
 double _d(dynamic v) => v == null ? 0 : (v as num).toDouble();
 
 class AppUser {

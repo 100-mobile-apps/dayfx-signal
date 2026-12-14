@@ -45,7 +45,12 @@ final class News
 
     public static function currencies(string $pair): array
     {
-        return explode('/', $pair);
+        // Oil and the Nasdaq 100 are priced in dollars and move on US news.
+        if (in_array($pair, ['USOIL', 'UKOIL', 'USTEC'], true)) return ['USD', 'USD'];
+        $c = explode('/', $pair);
+        // Metals, gas and crypto: the quote currency (USD) carries the news; BTC/XAU has none.
+        $map = ['XAU' => 'USD', 'XAG' => 'USD', 'XPD' => 'USD', 'XNG' => 'USD', 'BTC' => 'USD', 'ETH' => 'USD'];
+        return [$map[$c[0]] ?? $c[0], $c[1] ?? $c[0]];
     }
 
     /** High-impact events for the pair's currencies within ±$minutes of $ts. */
